@@ -49,14 +49,33 @@ function update(){
 function changed(){persist();update()}
 function rowHTML(g,r,i){
  const re=g!=='sales'?'<label class="refund"><input type="checkbox" data-f="reimburse" '+(r.reimburse?'checked':'')+'> จ่ายคืนเรา</label>':'';
- return '<div class="entry-row" data-id="'+esc(r.id)+'" data-group="'+g+'"><div class="modes"><button data-mode="flat" aria-pressed="'+(!r.byQty)+'">ยอดเดียว</button><button data-mode="qty" aria-pressed="'+r.byQty+'">จำนวน × ราคา</button></div><div class="entry-main"><input class="field" type="text" maxlength="120" data-f="label" aria-label="ชื่อรายการ '+(i+1)+'" placeholder="'+defaultLabels[g]+' '+(i+1)+'" value="'+esc(r.label)+'"><input class="field amount" inputmode="decimal" type="text" data-f="amount" aria-label="จำนวนเงิน" placeholder="ยอดบาท" value="'+esc(r.byQty?fmt(amount(r)):r.amount)+'" '+(r.byQty?'readonly':'')+'><button class="iconbtn remove" data-remove aria-label="ลบรายการ">×</button></div><div class="entry-detail">'+re+'</div><div class="qty-grid" '+(!r.byQty?'hidden':'')+'><label>จำนวน (เช่น กก.)<input inputmode="decimal" type="text" data-f="qty" placeholder="0" value="'+esc(r.qty)+'"></label><label>ราคาต่อหน่วย<input inputmode="decimal" type="text" data-f="unit" placeholder="0.00" value="'+esc(r.unit)+'"></label></div></div>';
+ return '<div class="entry-row" data-id="'+esc(r.id)+'" data-group="'+g+'">'+(g==='sales'?saleSelect(false,r.label):'')+'<div class="modes"><button data-mode="flat" aria-pressed="'+(!r.byQty)+'">ยอดเดียว</button><button data-mode="qty" aria-pressed="'+r.byQty+'">จำนวน × ราคา</button></div><div class="entry-main"><input class="field" type="text" maxlength="120" data-f="label" aria-label="ชื่อรายการ '+(i+1)+'" placeholder="'+defaultLabels[g]+' '+(i+1)+'" value="'+esc(r.label)+'"><input class="field amount" inputmode="decimal" type="text" data-f="amount" aria-label="จำนวนเงิน" placeholder="ยอดบาท" value="'+esc(r.byQty?fmt(amount(r)):r.amount)+'" '+(r.byQty?'readonly':'')+'><button class="iconbtn remove" data-remove aria-label="ลบรายการ">×</button></div><div class="entry-detail">'+re+'</div><div class="qty-grid" '+(!r.byQty?'hidden':'')+'><label>จำนวน (เช่น กก.)<input inputmode="decimal" type="text" data-f="qty" placeholder="0" value="'+esc(r.qty)+'"></label><label>ราคาต่อหน่วย<input inputmode="decimal" type="text" data-f="unit" placeholder="0.00" value="'+esc(r.unit)+'"></label></div></div>';
 }
+function saleOptions(){
+ return '<option value="">เลือกสินค้าจากยอดซื้อ</option>'+state.draft.rows.buy.map((b,i)=>
+ '<option value="'+i+'">'+esc(b.label.trim()||'รายการซื้อ '+(i+1))+(b.byQty?' · '+esc(b.qty)+' หน่วย':'')+'</option>').join('');
+}
+function saleSelect(newRow,label){
+ return '<select class="salePick" aria-label="'+(newRow?'เพิ่มยอดขายจากยอดซื้อ':'เลือกสินค้าสำหรับแถวนี้')+'">'+saleOptions().replace('เลือกสินค้าจากยอดซื้อ',()=>label?'เปลี่ยนสินค้า · '+esc(label):'เลือกสินค้าจากยอดซื้อ')+'</select>';
+}
+$('entryGroups').addEventListener('change',e=>{
+ if(!e.target.matches('.salePick')||e.target.value==='')return;
+ const i=Number(e.target.value),b=state.draft.rows.buy[i],info=locate(e.target);
+ const sales=state.draft.rows.sales;
+ const r=info?info.r:{id:uid(),reimburse:false};
+ r.label=b.label.trim()||'รายการซื้อ '+(i+1);
+ if(!r.amount&&!r.unit)Object.assign(r,{byQty:b.byQty,qty:b.byQty?b.qty:'',unit:'',amount:''});
+ if(!info)sales.push(r);
+ renderRows();changed();
+ const row=document.querySelectorAll('#group-sales .entry-row')[sales.indexOf(r)];
+ row.querySelector(r.byQty?'[data-f=unit]':'[data-f=amount]').focus();
+});
 function purchaseChoices(){
  const buys=state.draft.rows.buy;
  return buys.length?buys.map((r,i)=>'<label><input type="checkbox" value="'+i+'">'+esc(r.label.trim()||'รายการซื้อ '+(i+1))+(r.byQty?' · จำนวน '+esc(r.qty):'')+'</label>').join(''):'<p class="hint">เพิ่มรายการซื้อในรอบนี้ก่อน</p>';
 }
 function picker(){
- return '<details class="choices" id="fromBuy"><summary>เลือกจากรายการซื้อ</summary><p class="hint">เลือกได้หลายรายการ ใส่ราคาขายเองหลังเพิ่ม</p><div id="buyOptions">'+purchaseChoices()+'</div><button class="secondary block" id="copyBuy">เพิ่มในยอดขาย</button></details>';
+ return (state.draft.rows.sales.length?'':saleSelect(true))+'<details class="choices"  id="fromBuy"><summary>เลือกหลายรายการพร้อมกัน</summary><p class="hint">เลือกได้หลายรายการ ใส่ราคาขายเองหลังเพิ่ม</p><div id="buyOptions">'+purchaseChoices()+'</div><button class="secondary block" id="copyBuy">เพิ่มในยอดขาย</button></details>';
 }
 function addPurchases(){
  const sales=state.draft.rows.sales, start=sales.length;
@@ -91,6 +110,7 @@ $('entryGroups').addEventListener('input',e=>{
  info.r[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;
  if(info.r.byQty&&(f==='qty'||f==='unit'))info.row.querySelector('[data-f="amount"]').value=fmt(amount(info.r));
  if(info.g==='buy'){
+ if(f==='label'||f==='qty')for(const select of document.querySelectorAll('.salePick'))select.innerHTML=saleOptions();
  const selected=[...document.querySelectorAll('#buyOptions :checked')].map(b=>b.value);
  $('buyOptions').innerHTML=purchaseChoices();
  for(const b of $('buyOptions').querySelectorAll('input'))b.checked=selected.includes(b.value);
@@ -99,7 +119,7 @@ $('entryGroups').addEventListener('input',e=>{
 });
 $('entryGroups').addEventListener('click',e=>{
  if(e.target.id==='copyBuy')return addPurchases();
- const add=e.target.closest('[data-add]');if(add){const g=add.dataset.add;state.draft.rows[g].push({id:uid(),label:'',amount:'',qty:'',unit:'',byQty:false,reimburse:false});renderRows();changed();const last=document.querySelector('#group-'+g+' .entry-row:last-of-type [data-f="label"]');last?.focus();return}
+ const add=e.target.closest('[data-add]');if(add){const g=add.dataset.add;state.draft.rows[g].push({id:uid(),label:'',amount:'',qty:'',unit:'',byQty:false,reimburse:false});renderRows();changed();const last=document.querySelector('#group-'+g+' .entry-row:last-of-type [data-f="label"]');if(g==='sales')last?.closest('.entry-row').querySelector('.salePick').focus();else last?.focus();return}
  const info=locate(e.target);if(!info)return;
  if(e.target.closest('[data-remove]')){state.draft.rows[info.g].splice(info.index,1);renderRows();changed()}
  else if(e.target.closest('[data-mode]')){const r=info.r;

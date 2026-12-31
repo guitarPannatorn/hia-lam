@@ -47,7 +47,7 @@ function update(){
 function changed(){persist();update()}
 function rowHTML(g,r,i){
  const re=g!=='sales'?'<label class="refund"><input type="checkbox" data-f="reimburse" '+(r.reimburse?'checked':'')+'> จ่ายคืนเรา</label>':'';
- return '<div class="entry-row" data-id="'+esc(r.id)+'" data-group="'+g+'"><div class="entry-main"><input class="field" type="text" maxlength="120" data-f="label" aria-label="ชื่อรายการ '+(i+1)+'" placeholder="'+defaultLabels[g]+' '+(i+1)+'" value="'+esc(r.label)+'"><input class="field amount" inputmode="decimal" type="text" data-f="amount" aria-label="จำนวนเงิน" placeholder="0.00" value="'+esc(r.byQty?fmt(amount(r)):r.amount)+'" '+(r.byQty?'readonly':'')+'><button class="iconbtn remove" data-remove aria-label="ลบรายการ">×</button></div><div class="entry-detail">'+re+'<button data-qty>'+(r.byQty?'ใช้ยอดเงินโดยตรง':'ใส่จำนวน × ราคาต่อหน่วย')+'</button></div><div class="qty-grid" '+(!r.byQty?'hidden':'')+'><label>จำนวน<input inputmode="decimal" type="text" data-f="qty" placeholder="0" value="'+esc(r.qty)+'"></label><label>ราคาต่อหน่วย<input inputmode="decimal" type="text" data-f="unit" placeholder="0.00" value="'+esc(r.unit)+'"></label></div></div>';
+ return '<div class="entry-row" data-id="'+esc(r.id)+'" data-group="'+g+'"><div class="modes"><button data-mode="flat" aria-pressed="'+(!r.byQty)+'">ยอดเดียว</button><button data-mode="qty" aria-pressed="'+r.byQty+'">จำนวน × ราคา</button></div><div class="entry-main"><input class="field" type="text" maxlength="120" data-f="label" aria-label="ชื่อรายการ '+(i+1)+'" placeholder="'+defaultLabels[g]+' '+(i+1)+'" value="'+esc(r.label)+'"><input class="field amount" inputmode="decimal" type="text" data-f="amount" aria-label="จำนวนเงิน" placeholder="ยอดบาท" value="'+esc(r.byQty?fmt(amount(r)):r.amount)+'" '+(r.byQty?'readonly':'')+'><button class="iconbtn remove" data-remove aria-label="ลบรายการ">×</button></div><div class="entry-detail">'+re+'</div><div class="qty-grid" '+(!r.byQty?'hidden':'')+'><label>จำนวน (เช่น กก.)<input inputmode="decimal" type="text" data-f="qty" placeholder="0" value="'+esc(r.qty)+'"></label><label>ราคาต่อหน่วย<input inputmode="decimal" type="text" data-f="unit" placeholder="0.00" value="'+esc(r.unit)+'"></label></div></div>';
 }
 function renderRows(){
  $('entryGroups').innerHTML=groups.map(g=>'<article class="card entry-card" id="group-'+g+'"><div class="entry-head"><h3>'+names[g]+'</h3><button class="add" data-add="'+g+'">+ เพิ่มรายการ</button></div><div class="group-list">'+(state.draft.rows[g].length?state.draft.rows[g].map((r,i)=>rowHTML(g,r,i)).join(''):'<p class="entry-empty">ยังไม่มีรายการ กดเพิ่มรายการเพื่อเริ่มต้น</p>')+'</div><div class="row hint"><span>รวม'+names[g]+'</span><strong id="subtotal-'+g+'">'+fmt(state.draft.rows[g].reduce((s,r)=>s+amount(r),0))+'</strong></div></article>').join('');
@@ -56,6 +56,7 @@ function locate(el){const row=el.closest('.entry-row');if(!row)return null;const
 function rowSubtotal(g){const v=$('subtotal-'+g);if(v)v.textContent=fmt(state.draft.rows[g].reduce((s,r)=>s+amount(r),0))}
 $('entryGroups').addEventListener('input',e=>{
  const info=locate(e.target);const f=e.target.dataset.f;if(!info||!f)return;
+ if(f==='amount'&&!info.r.byQty){info.r.qty='';info.r.unit=''}
  info.r[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;
  if(info.r.byQty&&(f==='qty'||f==='unit'))info.row.querySelector('[data-f="amount"]').value=fmt(amount(info.r));
  rowSubtotal(info.g);changed()
@@ -64,7 +65,9 @@ $('entryGroups').addEventListener('click',e=>{
  const add=e.target.closest('[data-add]');if(add){const g=add.dataset.add;state.draft.rows[g].push({id:uid(),label:'',amount:'',qty:'',unit:'',byQty:false,reimburse:false});renderRows();changed();const last=document.querySelector('#group-'+g+' .entry-row:last-of-type [data-f="label"]');last?.focus();return}
  const info=locate(e.target);if(!info)return;
  if(e.target.closest('[data-remove]')){state.draft.rows[info.g].splice(info.index,1);renderRows();changed()}
- else if(e.target.closest('[data-qty]')){const r=info.r;if(r.byQty){r.amount=(amount(r)/100).toFixed(2);r.byQty=false}else{r.qty=r.qty||'1';r.unit=r.unit||r.amount;r.byQty=true}renderRows();changed()}
+ else if(e.target.closest('[data-mode]')){const r=info.r;
+ if(r.byQty===(e.target.dataset.mode==='qty'))return;
+ if(r.byQty){r.amount=(amount(r)/100).toFixed(2);r.byQty=false}else{r.qty=r.qty||'1';r.unit=r.unit||r.amount;r.byQty=true}renderRows();changed()}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(b.dataset.go);return}const g=e.target.closest('[data-group]');if(g&&!g.classList.contains('entry-row')&&g.classList.contains('summary-row')){go('entry');$('group-'+g.dataset.group)?.scrollIntoView({block:'start',behavior:'smooth'})}});
 $('percentRange').addEventListener('input',e=>{state.draft.percent=percent(e.target.value);changed()});
@@ -84,7 +87,32 @@ function newRound(){if(hasRows()){
  if(!prior||fingerprint(prior)!==fingerprint(state.draft)){if(!confirm('รอบนี้ยังมีการเปลี่ยนแปลงที่ไม่ได้บันทึกในประวัติ ต้องการบันทึกรอบนี้ก่อนเริ่มรอบใหม่หรือไม่?'))return;if(!saveRound())return}
  }state.draft=fresh(state.history,state.draft.percent);persist('เริ่มรอบใหม่แล้ว');fillFields();update();go('entry');}
 $('newRound').onclick=newRound;$('newRoundHistory').onclick=newRound;
-function renderHistory(){const month=$('historyMonth').value;let h=state.history.filter(x=>!month||x.date.startsWith(month)).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.billNo.localeCompare(a.billNo));const c=h.map(calculate);$('historyProfit').textContent=fmt(c.reduce((s,x)=>s+x.profit,0));$('historyShare').textContent=fmt(c.reduce((s,x)=>s+x.own,0));$('historyCount').textContent=h.length;
+function report(month){
+ const totals={income:0,out:0}, months=new Map();
+ for(const bill of state.history){
+  const key=bill.date.slice(0,7), c=calculate(bill);
+  if(!months.has(key))months.set(key,{income:0,out:0});
+  for(const t of [totals,months.get(key)]){
+   t.income+=c.sales;
+   t.out+=c.buy+c.deduct+c.expense;
+  }
+ }
+ const period=new Intl.DateTimeFormat('th-TH',{month:'long',year:'numeric'});
+ function card(title,t,all=false){
+  const metric=(label,k)=>{
+   const pct=totals[k]?100*t[k]/totals[k]:0;
+   return '<div><span>'+label+'</span><b>'+fmt(t[k])+'</b>'+
+    (all?'':'<progress max="100" value="'+pct+'"></progress><small>'+(totals[k]?pct.toFixed(1)+'% ของ'+label+'ทั้งหมด':'—')+'</small>')+'</div>';
+  };
+  return '<article class="flow '+(all?'overall':'')+'"><strong>'+esc(title)+'</strong><div class="pair">'+metric('รายรับ','income')+metric('รายจ่าย','out')+'</div><div class="row"><span>สุทธิ</span><b>'+fmt(t.income-t.out)+'</b></div></article>';
+ }
+ const keys=month?[month]:[...months.keys()].sort().reverse();
+ $('report').innerHTML=card('รวมทุกเดือน · บาท',totals,true)+keys.map(k=>{
+  const date=new Date(k+'-01T00:00:00');
+  return card(isNaN(date)?'ไม่ระบุเดือน':period.format(date),months.get(k)||{income:0,out:0});
+ }).join('');
+}
+function renderHistory(){const month=$('historyMonth').value;report(month);let h=state.history.filter(x=>!month||x.date.startsWith(month)).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.billNo.localeCompare(a.billNo));const c=h.map(calculate);$('historyProfit').textContent=fmt(c.reduce((s,x)=>s+x.profit,0));$('historyShare').textContent=fmt(c.reduce((s,x)=>s+x.own,0));$('historyCount').textContent=h.length;
  $('historyList').innerHTML=h.length?h.map((r,i)=>'<article class="history-card" data-history="'+esc(r.id)+'"><div class="row"><div><b>'+esc(r.billNo||'ไม่ระบุเลขที่')+'</b><div class="desc">'+esc(r.date)+' · '+esc(r.recipient||'ไม่ระบุผู้รับบิล')+'</div></div><div class="profit">'+fmt(c[i].profit)+'</div></div><div class="desc">ส่วนของเรา '+c[i].pct+'% = '+fmt(c[i].own)+' · จ่ายคืน '+fmt(c[i].payout)+'</div><div class="actions"><button class="secondary" data-edit>เปิด / แก้ไข</button><button class="secondary" data-print>ดูบิล</button><button class="secondary danger" data-delete>ลบ</button></div></article>').join(''):'<article class="card hint">ยังไม่มีบิลในช่วงนี้ เมื่อบันทึกรอบแล้วจะปรากฏที่นี่</article>';
 }
 $('historyMonth').onchange=renderHistory;$('clearFilter').onclick=()=>{$('historyMonth').value='';renderHistory()};

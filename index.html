@@ -40,7 +40,7 @@
 <section id="screen-entry" class="screen" hidden>
 <div class="section-head"><h2>เพิ่มและแก้ไขยอด</h2><button class="text-btn" data-go="overview">กลับภาพรวม</button></div>
 <p class="hint">เพิ่มหลายรายการได้ตามต้องการ ยอดจะคำนวณใหม่ทันที</p>
-<div id="entryGroups"></div>
+<p class="hint">ค่าน้ำ เลือกยอดเดียวแล้วกรอกยอดบิล · ทุเรียน เลือกจำนวน × ราคา แล้วใส่น้ำหนักกับราคาต่อกิโล</p><div id="entryGroups"></div>
 <button class="primary" data-go="overview">กลับไปสรุปยอด</button>
 </section>
 <section id="screen-bill" class="screen" hidden>
@@ -59,9 +59,9 @@
 <button class="secondary block" id="saveRoundBill">บันทึกรอบนี้ในประวัติ</button>
 </section>
 <section id="screen-history" class="screen" hidden>
-<div class="section-head"><h2>ประวัติบิล</h2><button class="text-btn" id="newRoundHistory">+ รอบใหม่</button></div>
+<div class="section-head"><h2>สรุปรายเดือน</h2><button class="text-btn" id="newRoundHistory">+ รอบใหม่</button></div>
 <div class="filters"><label>เดือน <input id="historyMonth" type="month"></label><button class="secondary" id="clearFilter">ทั้งหมด</button></div>
-<div class="history-totals"><div><span>กำไรสุทธิ</span><b id="historyProfit">0.00</b></div><div><span>ส่วนแบ่งเรา</span><b id="historyShare">0.00</b></div><div><span>บิล</span><b id="historyCount">0</b></div></div>
+<p class="hint">นับเฉพาะบิลที่บันทึกแล้วตามวันที่บิล · รายรับคือยอดขาย รายจ่ายรวมยอดซื้อ ยอดหักจากการขาย และค่าใช้จ่าย</p><div id="report"></div><h3>ประวัติบิลตามช่วงที่เลือก</h3><div class="history-totals"><div><span>กำไรสุทธิ</span><b id="historyProfit">0.00</b></div><div><span>ส่วนแบ่งเรา</span><b id="historyShare">0.00</b></div><div><span>บิล</span><b id="historyCount">0</b></div></div>
 <div id="historyList"></div>
 </section>
 <section id="screen-settings" class="screen" hidden>
@@ -79,7 +79,7 @@
 <button data-go="overview" class="active"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>ภาพรวม</button>
 <button data-go="entry"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>เพิ่มยอด</button>
 <button data-go="bill"><svg viewBox="0 0 24 24" fill="none"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM8 8h8M8 12h8M8 16h4"/></svg>บิล</button>
-<button data-go="history"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>ประวัติ</button>
+<button data-go="history"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>สรุป/บิล</button>
 <button data-go="settings"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2m-8.8 8.8-2 2"/></svg>ตั้งค่า</button>
 </nav>
 <dialog id="billDialog">

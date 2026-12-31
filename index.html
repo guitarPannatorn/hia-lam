@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143943">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="เหียหลำ">
+<title>เหียหลำ · บัญชีซื้อขาย</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top">
+<div class="head"><img src="./icon-180.png" alt="ไอคอนเหียหลำ"><div><h1>เหียหลำ</h1><p>สมุดบัญชีซื้อขายส่วนตัว</p></div><div class="local"><span></span> ในเครื่อง</div></div>
+<div class="subhead"><span id="roundTitle">รอบปัจจุบัน</span><span id="headDate"></span></div>
+<div class="hero"><div class="eyebrow">กำไรสุทธิหลังหักค่าใช้จ่าย</div><div class="hero-money" id="profit">0.00 <small>฿</small></div><div class="hero-stats"><div>ยอดซื้อ <strong id="buyTotal">0.00</strong></div><div>ยอดขายสุทธิ <strong id="saleNet">0.00</strong></div></div></div>
+</header>
+<main>
+<div id="status" class="status" role="status" aria-live="polite">ข้อมูลรอบปัจจุบันเก็บในเบราว์เซอร์ของเครื่องนี้</div>
+<section id="screen-overview" class="screen">
+ <article class="card share-card"><div class="row"><h2>ส่วนแบ่งกำไร</h2><span class="chip">กำหนดเอง</span></div>
+ <label class="percent-label" for="percentNumber">ส่วนของเรา <span><input id="percentNumber" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="50" aria-label="เปอร์เซ็นต์ส่วนของเรา"> %</span></label>
+ <input id="percentRange" type="range" min="0" max="100" step="0.1" value="50" aria-label="ปรับเปอร์เซ็นต์ส่วนของเรา">
+ <div class="range-labels"><span>0%</span><span>50%</span><span>100%</span></div>
+ <div class="split"><div class="ours"><span id="ourLabel">ส่วนของเรา 50%</span><strong id="ourShare">0.00</strong></div><div><span id="theirLabel">อีกฝ่าย 50%</span><strong id="theirShare">0.00</strong></div></div>
+ <p class="hint">คิดจากกำไรสุทธิหลังหักยอดลด ค่าแรง ค่าน้ำมัน และค่าใช้จ่ายอื่น</p></article>
+ <div class="section-head"><h2>จัดการยอดในรอบ</h2><button class="text-btn" data-go="entry">แก้ไขรายการ</button></div>
+ <div class="list-card"><button class="summary-row" data-group="buy"><span class="badge buy">−</span><div><b>ยอดซื้อ</b><small id="buyCount">0 รายการ</small></div><strong id="buySummary">0.00</strong></button>
+ <button class="summary-row" data-group="sales"><span class="badge sale">+</span><div><b>ยอดขาย</b><small>ก่อนหักส่วนลด</small></div><strong id="salesSummary">0.00</strong></button>
+ <button class="summary-row" data-group="deduct"><span class="badge buy">−</span><div><b>หักจากยอดขาย</b><small>รายการหัก / ส่วนลด</small></div><strong id="deductSummary">0.00</strong></button>
+ <button class="summary-row" data-group="expense"><span class="badge buy">−</span><div><b>ค่าใช้จ่าย</b><small>ค่าแรง ค่าน้ำมัน อื่น ๆ</small></div><strong id="expenseSummary">0.00</strong></button></div>
+ <article class="payout"><div class="row"><div><span>ยอดจ่ายคืนเรา</span><strong id="payoutTotal">0.00</strong></div><span class="currency">บาท</span></div><div class="small" id="payoutExplain">รายการที่เลือกจ่ายคืน + ส่วนแบ่งของเรา</div><p class="hint">เลือกช่องจ่ายคืนในรายการซื้อหรือค่าใช้จ่าย เพื่อรวมเฉพาะเงินที่เราสำรองจ่าย</p></article>
+ <button class="primary" id="openBill">สร้างบิล / ดูตัวอย่าง</button>
+ <div class="actions two"><button class="secondary" id="saveRound">บันทึกรอบ</button><button class="secondary" id="newRound">เริ่มรอบใหม่</button></div>
+</section>
+<section id="screen-entry" class="screen" hidden>
+<div class="section-head"><h2>เพิ่มและแก้ไขยอด</h2><button class="text-btn" data-go="overview">กลับภาพรวม</button></div>
+<p class="hint">เพิ่มหลายรายการได้ตามต้องการ ยอดจะคำนวณใหม่ทันที</p>
+<div id="entryGroups"></div>
+<button class="primary" data-go="overview">กลับไปสรุปยอด</button>
+</section>
+<section id="screen-bill" class="screen" hidden>
+<div class="section-head"><h2>รายละเอียดบิล</h2><button class="text-btn" data-go="overview">กลับภาพรวม</button></div>
+<article class="card form-grid" id="billFields">
+ <label>วันที่<input id="date" type="date"></label><label>เลขที่บิล<input id="billNo" type="text" maxlength="40" placeholder="ระบุเลขที่บิล"></label>
+ <label>เล่มที่<input id="bookNo" type="text" maxlength="40" placeholder="ไม่บังคับ"></label><label>ชื่อผู้รับบิล<input id="recipient" type="text" maxlength="100" placeholder="ชื่อผู้รับบิล"></label>
+ <label class="wide">ที่อยู่<input id="address" type="text" maxlength="250" placeholder="ที่อยู่ผู้รับบิล"></label>
+ <label>ผู้จัดทำ<input id="prepared" type="text" maxlength="100" placeholder="ชื่อผู้จัดทำ"></label><label>ผู้ตรวจสอบ<input id="checked" type="text" maxlength="100" placeholder="ชื่อผู้ตรวจสอบ"></label>
+ <label class="wide">ผู้รับเงิน<input id="collector" type="text" maxlength="100" placeholder="ชื่อผู้รับเงิน"></label>
+ <label class="wide">หมายเหตุ<textarea id="note" maxlength="300" rows="2" placeholder="รายละเอียดเพิ่มเติม"></textarea></label>
+</article>
+<p class="hint">ข้อมูลที่ไม่ได้กรอกจะเว้นว่างในบิล ไม่ใส่ชื่อแทนโดยอัตโนมัติ</p>
+<button class="primary" id="previewBill">ดูตัวอย่างบิล</button>
+<div class="actions two"><button class="secondary" id="exportPDF">บันทึก PDF A4</button><button class="secondary" id="exportPNG">บันทึก PNG</button></div>
+<button class="secondary block" id="saveRoundBill">บันทึกรอบนี้ในประวัติ</button>
+</section>
+<section id="screen-history" class="screen" hidden>
+<div class="section-head"><h2>ประวัติบิล</h2><button class="text-btn" id="newRoundHistory">+ รอบใหม่</button></div>
+<div class="filters"><label>เดือน <input id="historyMonth" type="month"></label><button class="secondary" id="clearFilter">ทั้งหมด</button></div>
+<div class="history-totals"><div><span>กำไรสุทธิ</span><b id="historyProfit">0.00</b></div><div><span>ส่วนแบ่งเรา</span><b id="historyShare">0.00</b></div><div><span>บิล</span><b id="historyCount">0</b></div></div>
+<div id="historyList"></div>
+</section>
+<section id="screen-settings" class="screen" hidden>
+<h2>ตั้งค่าและสำรองข้อมูล</h2>
+<article class="card"><h3>ใช้บน iPhone เครื่องเดียว</h3><p>เปิดเว็บนี้ใน Safari แล้วกดแชร์ → เพิ่มไปยังหน้าจอโฮม → เปิดเป็นเว็บแอป จากนั้นเริ่มกรอกจากไอคอน “เหียหลำ” โดยตรง เพราะข้อมูล Safari และเว็บแอปบนหน้าจอโฮมอาจแยกกัน ข้อมูลบัญชีไม่มีการส่งขึ้นเซิร์ฟเวอร์หรือซิงก์ข้ามเครื่อง</p><p class="hint">การลบข้อมูลเว็บไซต์ ถอนการติดตั้ง หรือเปลี่ยนเครื่อง อาจทำให้ข้อมูลหายได้ กรุณาสำรองเป็นระยะ</p></article>
+<article class="card"><h3>สำรองข้อมูลแบบเข้ารหัส</h3><p>ไฟล์สำรองมีทั้งร่างล่าสุดและประวัติที่บันทึกไว้ เก็บรหัสผ่านให้ดีเพราะแอปไม่สามารถกู้คืนรหัสให้ได้</p>
+<label>รหัสผ่าน (อย่างน้อย 8 ตัว)<input id="backupPass" type="password" autocomplete="new-password" placeholder="ตั้งรหัสผ่านสำหรับไฟล์สำรอง"></label>
+<button class="primary" id="backup">ส่งออกไฟล์สำรอง</button>
+<div class="divider"></div><label>เลือกไฟล์สำรอง<input id="restoreFile" type="file" accept=".json,application/json"></label><label>รหัสผ่านของไฟล์<input id="restorePass" type="password" autocomplete="off" placeholder="รหัสผ่านที่ตั้งตอนสำรอง"></label>
+<p class="hint">การกู้คืนจะเขียนทับข้อมูลในแอปนี้ ไม่รวมยอดอัตโนมัติ สำรองข้อมูลเดิมก่อนเสมอ</p><button class="secondary block" id="restore">กู้คืนข้อมูล</button></article>
+<article class="card"><h3>เกี่ยวกับเอกสาร</h3><p class="hint">บิลเป็นเอกสารสรุปบัญชีและแบ่งกำไรภายใน ไม่ใช่ใบกำกับภาษีหรือหลักฐานว่าได้รับเงินแล้ว</p></article>
+</section>
+</main>
+<nav class="bottom" aria-label="เมนูหลัก">
+<button data-go="overview" class="active"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>ภาพรวม</button>
+<button data-go="entry"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>เพิ่มยอด</button>
+<button data-go="bill"><svg viewBox="0 0 24 24" fill="none"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM8 8h8M8 12h8M8 16h4"/></svg>บิล</button>
+<button data-go="history"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>ประวัติ</button>
+<button data-go="settings"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2m-8.8 8.8-2 2"/></svg>ตั้งค่า</button>
+</nav>
+<dialog id="billDialog">
+<div class="dialog-head"><h2>ตัวอย่างบิล</h2><button id="closeBill" class="iconbtn" aria-label="ปิด">×</button></div>
+<div class="dialog-body" id="billPages"></div>
+<div class="dialog-actions"><button id="dialogPDF" class="primary">แชร์ / บันทึก PDF</button><button id="dialogPNG" class="secondary">แชร์ / บันทึก PNG</button></div>
+</dialog>
+<script src="./core.js"></script><script src="./app.js"></script>
+</body>
+</html>

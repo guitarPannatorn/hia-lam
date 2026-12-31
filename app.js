@@ -19,8 +19,9 @@ function validateRound(r){
  const d={id:safeStr(r.id,100),percent:percent(r.percent)};
  for(const k of keys)d[k]=safeStr(r[k],k==='address'||k==='note'?300:100);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date))d.date=today();
+ d.hide={};for(const k of ["pct","split","refund","pay"])d.hide[k]=!!r.hide?.[k];
  d.rows={};
- for(const g of groups)d.rows[g]=r.rows[g].map(x=>{if(!x||typeof x!=='object')throw Error('ข้อมูลรายการไม่ถูกต้อง');return {id:uid(),label:safeStr(x.label,120),amount:safeStr(String(x.amount??''),30),qty:safeStr(String(x.qty??''),30),unit:safeStr(String(x.unit??''),30),byQty:!!x.byQty,reimburse:g!=='sales'&&!!x.reimburse}});
+ for(const g of groups)d.rows[g]=r.rows[g].map(x=>{if(!x||typeof x!=='object')throw Error('ข้อมูลรายการไม่ถูกต้อง');return {id:uid(),label:safeStr(x.label,120),amount:safeStr(String(x.amount??''),30),qty:safeStr(String(x.qty??''),30),unit:safeStr(String(x.unit??''),30),hidden:!!x.hidden,byQty:!!x.byQty,reimburse:g!=='sales'&&!!x.reimburse}});
  return d;
 }
 function validateState(x){if(!x||x.v!==1||!Array.isArray(x.history)||x.history.length>maxRecords)throw Error('รูปแบบข้อมูลสำรองไม่ถูกต้อง');const h=x.history.map(validateRound);if(new Set(h.map(r=>r.id)).size!==h.length)throw Error('รหัสบิลซ้ำในไฟล์');return {v:1,draft:validateRound(x.draft),history:h}}
@@ -50,8 +51,37 @@ function rowHTML(g,r,i){
  const re=g!=='sales'?'<label class="refund"><input type="checkbox" data-f="reimburse" '+(r.reimburse?'checked':'')+'> จ่ายคืนเรา</label>':'';
  return '<div class="entry-row" data-id="'+esc(r.id)+'" data-group="'+g+'"><div class="modes"><button data-mode="flat" aria-pressed="'+(!r.byQty)+'">ยอดเดียว</button><button data-mode="qty" aria-pressed="'+r.byQty+'">จำนวน × ราคา</button></div><div class="entry-main"><input class="field" type="text" maxlength="120" data-f="label" aria-label="ชื่อรายการ '+(i+1)+'" placeholder="'+defaultLabels[g]+' '+(i+1)+'" value="'+esc(r.label)+'"><input class="field amount" inputmode="decimal" type="text" data-f="amount" aria-label="จำนวนเงิน" placeholder="ยอดบาท" value="'+esc(r.byQty?fmt(amount(r)):r.amount)+'" '+(r.byQty?'readonly':'')+'><button class="iconbtn remove" data-remove aria-label="ลบรายการ">×</button></div><div class="entry-detail">'+re+'</div><div class="qty-grid" '+(!r.byQty?'hidden':'')+'><label>จำนวน (เช่น กก.)<input inputmode="decimal" type="text" data-f="qty" placeholder="0" value="'+esc(r.qty)+'"></label><label>ราคาต่อหน่วย<input inputmode="decimal" type="text" data-f="unit" placeholder="0.00" value="'+esc(r.unit)+'"></label></div></div>';
 }
+function purchaseChoices(){
+ const buys=state.draft.rows.buy;
+ return buys.length?buys.map((r,i)=>'<label><input type="checkbox" value="'+i+'">'+esc(r.label.trim()||'รายการซื้อ '+(i+1))+(r.byQty?' · จำนวน '+esc(r.qty):'')+'</label>').join(''):'<p class="hint">เพิ่มรายการซื้อในรอบนี้ก่อน</p>';
+}
+function picker(){
+ return '<details class="choices" id="fromBuy"><summary>เลือกจากรายการซื้อ</summary><p class="hint">เลือกได้หลายรายการ ใส่ราคาขายเองหลังเพิ่ม</p><div id="buyOptions">'+purchaseChoices()+'</div><button class="secondary block" id="copyBuy">เพิ่มในยอดขาย</button></details>';
+}
+function addPurchases(){
+ const sales=state.draft.rows.sales, start=sales.length;
+ for(const box of document.querySelectorAll('#buyOptions input:checked')){
+  const i=Number(box.value), b=state.draft.rows.buy[i];
+  sales.push({id:uid(),label:b.label.trim()||'รายการซื้อ '+(i+1),amount:'',qty:b.byQty?b.qty:'',unit:'',byQty:b.byQty,reimburse:false});
+ }
+ if(start===sales.length)return notify('เลือกรายการซื้อก่อน',true);
+ renderRows();changed();
+ document.querySelectorAll('#group-sales .entry-row')[start].querySelector('[data-f=amount]:not([readonly]),[data-f=unit]').focus();
+}
+const hideLabels={pct:'เปอร์เซ็นต์ที่แบ่งกัน',split:'ยอดส่วนแบ่งทั้งสองฝ่ายและเปอร์เซ็นต์',refund:'เครื่องหมายและยอดรวมเงินสำรองจ่าย',pay:'ยอดจ่ายคืนท้ายบิลและจำนวนเงินตัวอักษร'};
+function visibility(){
+ const d=state.draft;
+ $('hideOptions').innerHTML=Object.entries(hideLabels).map(([k,v])=>'<label><input type="checkbox" data-hide="'+k+'" '+(d.hide?.[k]?'checked':'')+'>'+v+'</label>').join('')+
+ groups.map(g=>d.rows[g].length?'<details><summary>'+names[g]+' · '+d.rows[g].length+' รายการ</summary>'+d.rows[g].map((r,i)=>'<label><input type="checkbox" data-kind="'+g+'" value="'+i+'" '+(r.hidden?'checked':'')+'>'+esc(r.label||defaultLabels[g]+' '+(i+1))+' · '+fmt(amount(r))+'</label>').join('')+'</details>':'').join('');
+}
+$('hideOptions').onchange=e=>{
+ const box=e.target,d=state.draft;
+ if(box.dataset.hide)(d.hide??={})[box.dataset.hide]=box.checked;
+ else d.rows[box.dataset.kind][box.value].hidden=box.checked;
+ changed();
+};
 function renderRows(){
- $('entryGroups').innerHTML=groups.map(g=>'<article class="card entry-card" id="group-'+g+'"><div class="entry-head"><h3>'+names[g]+'</h3><button class="add" data-add="'+g+'">+ เพิ่มรายการ</button></div><div class="group-list">'+(state.draft.rows[g].length?state.draft.rows[g].map((r,i)=>rowHTML(g,r,i)).join(''):'<p class="entry-empty">ยังไม่มีรายการ กดเพิ่มรายการเพื่อเริ่มต้น</p>')+'</div><div class="row hint"><span>รวม'+names[g]+'</span><strong id="subtotal-'+g+'">'+fmt(state.draft.rows[g].reduce((s,r)=>s+amount(r),0))+'</strong></div></article>').join('');
+ $('entryGroups').innerHTML=groups.map(g=>'<article class="card entry-card" id="group-'+g+'"><div class="entry-head"><h3>'+names[g]+'</h3><button class="add" data-add="'+g+'">+ เพิ่มรายการ</button></div>'+(g==='sales'?picker():'')+'<div class="group-list">'+(state.draft.rows[g].length?state.draft.rows[g].map((r,i)=>rowHTML(g,r,i)).join(''):'<p class="entry-empty">ยังไม่มีรายการ กดเพิ่มรายการเพื่อเริ่มต้น</p>')+'</div><div class="row hint"><span>รวม'+names[g]+'</span><strong id="subtotal-'+g+'">'+fmt(state.draft.rows[g].reduce((s,r)=>s+amount(r),0))+'</strong></div></article>').join('');
 }
 function locate(el){const row=el.closest('.entry-row');if(!row)return null;const g=row.dataset.group;const index=state.draft.rows[g].findIndex(r=>r.id===row.dataset.id);return index<0?null:{row,g,index,r:state.draft.rows[g][index]}}
 function rowSubtotal(g){const v=$('subtotal-'+g);if(v)v.textContent=fmt(state.draft.rows[g].reduce((s,r)=>s+amount(r),0))}
@@ -60,9 +90,15 @@ $('entryGroups').addEventListener('input',e=>{
  if(f==='amount'&&!info.r.byQty){info.r.qty='';info.r.unit=''}
  info.r[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;
  if(info.r.byQty&&(f==='qty'||f==='unit'))info.row.querySelector('[data-f="amount"]').value=fmt(amount(info.r));
+ if(info.g==='buy'){
+ const selected=[...document.querySelectorAll('#buyOptions :checked')].map(b=>b.value);
+ $('buyOptions').innerHTML=purchaseChoices();
+ for(const b of $('buyOptions').querySelectorAll('input'))b.checked=selected.includes(b.value);
+ }
  rowSubtotal(info.g);changed()
 });
 $('entryGroups').addEventListener('click',e=>{
+ if(e.target.id==='copyBuy')return addPurchases();
  const add=e.target.closest('[data-add]');if(add){const g=add.dataset.add;state.draft.rows[g].push({id:uid(),label:'',amount:'',qty:'',unit:'',byQty:false,reimburse:false});renderRows();changed();const last=document.querySelector('#group-'+g+' .entry-row:last-of-type [data-f="label"]');last?.focus();return}
  const info=locate(e.target);if(!info)return;
  if(e.target.closest('[data-remove]')){state.draft.rows[info.g].splice(info.index,1);renderRows();changed()}
@@ -73,7 +109,7 @@ $('entryGroups').addEventListener('click',e=>{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(b.dataset.go);return}const g=e.target.closest('[data-group]');if(g&&!g.classList.contains('entry-row')&&g.classList.contains('summary-row')){go('entry');$('group-'+g.dataset.group)?.scrollIntoView({block:'start',behavior:'smooth'})}});
 $('percentRange').addEventListener('input',e=>{state.draft.percent=percent(e.target.value);changed()});
 $('percentNumber').addEventListener('change',e=>{state.draft.percent=percent(e.target.value);changed()});
-function fillFields(){for(const k of keys)$(k).value=state.draft[k]||''}
+function fillFields(){visibility();for(const k of keys)$(k).value=state.draft[k]||''}
 $('billFields').addEventListener('input',e=>{if(keys.includes(e.target.id)){state.draft[e.target.id]=e.target.value;changed()}});
 $('openBill').onclick=()=>go('bill');
 function hasRows(){return groups.some(g=>state.draft.rows[g].some(r=>amount(r)!==0||r.label.trim()))}
@@ -144,10 +180,16 @@ const PW=1240,PH=1754,L=62,R=1178,cols=[L,144,708,836,995,R],rowH=46,headerY=455
 const groupRow=text=>({kind:'group',text});
 const plain=(label,v,qty='',unit='',num='')=>({kind:'normal',label,amt:fmt(v),qty,unit,num});
 const sub=(label,v)=>({kind:'subtotal',label,amt:fmt(v),qty:'',unit:'',num:''});
-function billRows(d){const c=calculate(d);const r=[];function actual(g,n){d.rows[g].forEach((a,i)=>{const label=(a.label.trim()||defaultLabels[g]+' '+(i+1))+(a.reimburse?' [จ่ายคืน]':'');r.push(plain(label,amount(a)*n,a.byQty?a.qty:'',a.byQty?Number(String(a.unit).replace(/,/g,'')||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'',String(i+1)))})}
+function billRows(d){const c=calculate(d);const h=d.hide||{},r=[];function actual(g,n){
+ let masked=0,count=0;
+ d.rows[g].forEach((a,i)=>{if(a.hidden){masked+=amount(a)*n;count++;return}const label=(a.label.trim()||defaultLabels[g]+' '+(i+1))+(a.reimburse&&!h.refund?' [จ่ายคืน]':'');r.push(plain(label,amount(a)*n,a.byQty?a.qty:'',a.byQty?Number(String(a.unit).replace(/,/g,'')||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'',String(i+1)))});
+ if(count)r.push(plain(names[g]+' (รวมรายการที่ซ่อน)',masked));
+ }
  r.push(groupRow('1. ยอดซื้อ / PURCHASES'));actual('buy',1);r.push(sub('รวมยอดซื้อ',c.buy));
  r.push(groupRow('2. ยอดขาย / SALES'));actual('sales',1);r.push(sub('ยอดขายก่อนหัก',c.sales));actual('deduct',-1);r.push(sub('ยอดขายสุทธิ',c.netSales));
- r.push(groupRow('3. กำไรและค่าใช้จ่าย / PROFIT & EXPENSES'));r.push(plain('กำไรก่อนหักค่าใช้จ่าย',c.gross));actual('expense',-1);r.push(sub('กำไรสุทธิ',c.profit),plain('ส่วนของเรา '+c.pct+'%',c.own),plain('ส่วนอีกฝ่าย '+Number((100-c.pct).toFixed(1))+'%',c.other),plain('รวมรายการที่เลือกจ่ายคืน',c.reimburse));
+ r.push(groupRow('3. กำไรและค่าใช้จ่าย / PROFIT & EXPENSES'));r.push(plain('กำไรก่อนหักค่าใช้จ่าย',c.gross));actual('expense',-1);r.push(sub('กำไรสุทธิ',c.profit));
+ if(!h.split)r.push(plain('ส่วนของเรา'+(h.pct?'':' '+c.pct+'%'),c.own),plain('ส่วนอีกฝ่าย'+(h.pct?'':' '+Number((100-c.pct).toFixed(1))+'%'),c.other));
+ if(!h.refund)r.push(plain('รวมรายการที่เลือกจ่ายคืน',c.reimburse));
  return r;
 }
 function setFont(ctx,size=25,bold=false){ctx.font=(bold?'700 ':'400 ')+size+'px Bill, sans-serif';ctx.textBaseline='middle';}
@@ -173,7 +215,7 @@ function drawRow(ctx,r,y,lines){const h=Math.max(rowH,lines.length*32+14);rect(c
  lines.forEach((s,i)=>textFit(ctx,s,cols[1]+12,y+17+32*i,cols[2]-cols[1]-24,24,bold));
  textFit(ctx,r.qty||'',(cols[2]+cols[3])/2,y+h/2,cols[3]-cols[2]-10,23,bold,BI,'center');textFit(ctx,r.unit||'',cols[4]-10,y+h/2,cols[4]-cols[3]-20,23,bold,BI,'right');textFit(ctx,r.amt||'',R-11,y+h/2,R-cols[4]-22,24,bold,BI,'right');return h;
 }
-function drawFoot(ctx,d,c,y,last){if(last){rect(ctx,L,y,R-L,57,BL);textFit(ctx,'ยอดจ่ายคืนเรา (เงินที่เลือกจ่ายคืน + ส่วนแบ่งเรา)',L+14,y+28,760,26,true,BC);textFit(ctx,fmt(c.payout),R-15,y+28,300,34,true,BD,'right');y+=57;rect(ctx,L,y,R-L,52,BW);textFit(ctx,'จำนวนเงินตัวอักษร: '+thaiAmount(c.payout),L+15,y+26,R-L-30,24,true);y+=67;
+function drawFoot(ctx,d,c,y,last){if(last){if(!d.hide?.pay){rect(ctx,L,y,R-L,57,BL);textFit(ctx,d.hide?.split||d.hide?.refund?'ยอดจ่ายคืนเรา':'ยอดจ่ายคืนเรา (เงินที่เลือกจ่ายคืน + ส่วนแบ่งเรา)',L+14,y+28,760,26,true,BC);textFit(ctx,fmt(c.payout),R-15,y+28,300,34,true,BD,'right');y+=57;rect(ctx,L,y,R-L,52,BW);textFit(ctx,'จำนวนเงินตัวอักษร: '+thaiAmount(c.payout),L+15,y+26,R-L-30,24,true);y+=67;}
  const sign=[['ผู้จัดทำ / PREPARED BY',d.prepared],['ผู้ตรวจสอบ / CHECKED BY',d.checked],['ผู้รับเงิน / COLLECTOR',d.collector]];
  for(let i=0;i<3;i++){const sx=L+18+i*366,end=sx+334;textFit(ctx,sign[i][0],sx,y+10,334,20,true,BC);textFit(ctx,sign[i][1],sx+167,y+48,325,23,false,BI,'center');line(ctx,sx,y+64,end,y+64)}
  textFit(ctx,'เอกสารสรุปภายใน • ไม่ใช่ใบกำกับภาษีหรือหลักฐานการรับเงิน',L+18,1671,R-L-35,20,false,BM);

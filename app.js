@@ -40,6 +40,7 @@ function update(){
  $('buyTotal').textContent=fmt(c.buy);$('saleNet').textContent=fmt(c.netSales);
  $('percentNumber').value=c.pct;$('percentRange').value=c.pct;
  $('ourLabel').textContent='ส่วนของเรา '+c.pct+'%';$('theirLabel').textContent='อีกฝ่าย '+Number((100-c.pct).toFixed(1))+'%';
+ $('splitExample').textContent=(c.profit<0?'ขาดทุน':'กำไร')+'สุทธิ '+fmt(Math.abs(c.profit))+' บาท × '+c.pct+'% = คุณ'+(c.profit<0?'รับขาดทุน ':'ได้ ')+fmt(Math.abs(c.own))+' บาท';
  $('ourShare').textContent=fmt(c.own);$('theirShare').textContent=fmt(c.other);
  $('buyCount').textContent=state.draft.rows.buy.length+' รายการ';$('buySummary').textContent=fmt(c.buy);$('salesSummary').textContent=fmt(c.sales);$('deductSummary').textContent=fmt(c.deduct);$('expenseSummary').textContent=fmt(c.expense);$('payoutTotal').textContent=fmt(c.payout);
  $('payoutExplain').textContent=fmt(c.reimburse)+' (เงินที่เลือกจ่ายคืน) + '+fmt(c.own)+' (ส่วนแบ่งเรา)';$('roundTitle').textContent=state.draft.billNo?'รอบ '+state.draft.billNo:'รอบยังไม่ระบุเลขที่';$('headDate').textContent=state.draft.date||'';
@@ -107,11 +108,26 @@ function report(month){
   return '<article class="flow '+(all?'overall':'')+'"><strong>'+esc(title)+'</strong><div class="pair">'+metric('รายรับ','income')+metric('รายจ่าย','out')+'</div><div class="row"><span>สุทธิ</span><b>'+fmt(t.income-t.out)+'</b></div></article>';
  }
  const keys=month?[month]:[...months.keys()].sort().reverse();
- $('report').innerHTML=card('รวมทุกเดือน · บาท',totals,true)+keys.map(k=>{
+ const peak=Math.max(1,...Array.from(months.values(),t=>Math.max(t.income,t.out)));
+ function bars(k){
+  const t=months.get(k)||{income:0,out:0};
+  const date=new Date(k+'-01T00:00:00');
+  const title=isNaN(date)?'ไม่ระบุเดือน':period.format(date);
+  const bar=(label,value,cls)=>'<div class="barline '+cls+'"><span>'+label+'</span><div><i style="width:'+100*value/peak+'%"></i></div><b>'+fmt(value)+'</b></div>';
+  return '<button class="barMonth" data-period="'+esc(k)+'"><div class="row"><strong>'+esc(title)+'</strong><span>สุทธิ '+fmt(t.income-t.out)+' ›</span></div>'+bar('รายรับ',t.income,'inflow')+bar('รายจ่าย',t.out,'outflow')+'</button>';
+ }
+ const chart='<article class="flow"><strong>รายรับเทียบรายจ่าย · บาท</strong><div class="hint">'+
+ (keys.length?(month?'กดทั้งหมดเพื่อเทียบเดือนอื่น':'แตะเดือนเพื่อดูเฉพาะบิลเดือนนั้น'):'บันทึกรอบแรกเพื่อเริ่มดูกราฟ')+
+ '</div><div class="barlist">'+keys.map(bars).join('')+'</div></article>';
+ $('report').innerHTML=card('รวมทุกเดือน · บาท',totals,true)+chart+keys.map(k=>{
   const date=new Date(k+'-01T00:00:00');
   return card(isNaN(date)?'ไม่ระบุเดือน':period.format(date),months.get(k)||{income:0,out:0});
  }).join('');
 }
+$('report').onclick=e=>{
+ const button=e.target.closest('[data-period]');
+ if(button){$('historyMonth').value=button.dataset.period;renderHistory()}
+};
 function renderHistory(){const month=$('historyMonth').value;report(month);let h=state.history.filter(x=>!month||x.date.startsWith(month)).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.billNo.localeCompare(a.billNo));const c=h.map(calculate);$('historyProfit').textContent=fmt(c.reduce((s,x)=>s+x.profit,0));$('historyShare').textContent=fmt(c.reduce((s,x)=>s+x.own,0));$('historyCount').textContent=h.length;
  $('historyList').innerHTML=h.length?h.map((r,i)=>'<article class="history-card" data-history="'+esc(r.id)+'"><div class="row"><div><b>'+esc(r.billNo||'ไม่ระบุเลขที่')+'</b><div class="desc">'+esc(r.date)+' · '+esc(r.recipient||'ไม่ระบุผู้รับบิล')+'</div></div><div class="profit">'+fmt(c[i].profit)+'</div></div><div class="desc">ส่วนของเรา '+c[i].pct+'% = '+fmt(c[i].own)+' · จ่ายคืน '+fmt(c[i].payout)+'</div><div class="actions"><button class="secondary" data-edit>เปิด / แก้ไข</button><button class="secondary" data-print>ดูบิล</button><button class="secondary danger" data-delete>ลบ</button></div></article>').join(''):'<article class="card hint">ยังไม่มีบิลในช่วงนี้ เมื่อบันทึกรอบแล้วจะปรากฏที่นี่</article>';
 }

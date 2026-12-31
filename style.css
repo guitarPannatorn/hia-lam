@@ -20,3 +20,11 @@ dialog{border:0;background:#fff;color:var(--ink);border-radius:22px;padding:0;wi
 .pair span,.pair small{font-size:.8rem;opacity:.88}
 .pair progress{accent-color:var(--teal);height:9px;margin:5px 0}
 .pair div+div progress{accent-color:#c16a41}
+.barlist{max-height:365px;overflow:auto}
+.barMonth{display:block;width:100%;background:white;color:var(--ink);border-top:1px solid var(--line);padding:14px 0;text-align:left;font-size:.88rem}
+.barMonth .row{flex-wrap:wrap;color:var(--navy)}
+.barline{display:grid;grid-template-columns:48px minmax(30px,1fr) 94px;gap:6px;align-items:center;margin-top:9px;font-size:.82rem}
+.barline b{text-align:right;overflow-wrap:anywhere}
+.barline div,.barline i{display:block;background:#eef3f2;height:12px;border-radius:8px}
+.barline i{background:var(--teal)}
+.outflow i{background:#cb6638}
